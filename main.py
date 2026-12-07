@@ -1,4 +1,6 @@
 import game_data as gd
+import storage as s
+import logic as l
 # Цикл для всей игры
 def main():
     player = input("Ваше имя:")
@@ -38,21 +40,59 @@ def main():
 
             # Разговор с подозреваемыми
         elif command.startswith("talk "):
-            # Отрезаем слово "talk " и берем имя
             name = command[5:].strip()    
-            # Вызываем функцию talk_to и передаем туда имя и улики
             gd.talk_to(name, gd.clues)
 
             # Обвинение подозреваемого
         elif command.startswith("accuse "):
-                # Отрезаем слово "accuse " (7 символов) и берем имя
             name = command[7:].strip()     
-                # Вызываем функцию и ловим результат (True = игра окончена)
             is_game_over = gd.accuse(name, gd.CRIMINAL, gd.clues, gd.TOTAL_CLUES) 
             if is_game_over:
                     break  # Выходим из цикла, игра завершена
+            # Сохранение данных
+        elif command == "save":
+            current_data = gd.get_current_state()
+            success = s.save_game(current_data)
+            if success:
+                print("Игра успешно сохранена!")
+        # Загрузка данных
+        elif command == "load":
+            loaded_data = s.load_game()
+            if loaded_data is not None:
+                gd.place = loaded_data["place"]
+                gd.clues = loaded_data["clues"]
+                gd.visited = set(loaded_data["visited"])
+                gd.taken = set(loaded_data["taken"])
+                gd.interviewed = set(loaded_data["interviewed"])
+                print("Игра успешно загружена!")
+        # Список улик
+        elif command == "clues":
+            descriptions = l.get_clue_descriptions(gd.clues)
+            if not descriptions:
+                print("Вы пока не собрали ни одной улики.")
+            else:
+                print("Ваши улики:")
+                for desc in descriptions:
+                    print(desc)
+        # Статус подозреваемых
+        elif command == "suspects":
+            statuses = l.get_suspect_status(gd.clues)
+            print("Статус подозреваемых:")
+            for status in statuses:
+                print(status)
+        # Неопрошенные свидетели 
+        elif command == "witnesses":
+            uninterviewed = l.get_uninterviewed_witnesses()
+            if not uninterviewed:
+                print("Вы уже опросили всех подозреваемых.")
+            else:
+                print("С кем вы еще не говорили:")
+                for name in uninterviewed:
+                    print(name)
+
         else: 
             print("Неизвестная команда. Введите 'help'.")
+
 
 # Точка входа
 if __name__ == "__main__":

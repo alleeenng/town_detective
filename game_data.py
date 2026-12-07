@@ -5,11 +5,9 @@ random.seed(42) # Фиксируем seed, чтобы игра вела себя
 CRIMINAL = "ivanov"
 TOTAL_CLUES = 4
 MIN_CLUES_TO_WIN = 3
-# Списки для хранения перечислений 
+# Списки для локаций и подозреваемых
 ROOMS = ["flat", "street", "cafe", "office", "police", "warehouse"]
 SUSPECTS = ["petrov", "ivanov", "kuznetsova", "chernov"]
-# Словари: ключ -> значение. 
-# Заменяют длинные цепочки if/elif
 # Описание каждой локации
 DESCRIPTIONS = {
     "flat":      "Квартира Иванова. Скромно, но чисто, не вызывает подозрений.",
@@ -22,23 +20,23 @@ DESCRIPTIONS = {
 # Какая улика лежит в локации (None = пусто)
 CLUE_ITEMS = {
     "flat":      None,
-    "street":    "грязные следы",
+    "street":    "грязные следы от чьей-то обуви",
     "cafe":      "стакан с отпечатками губ",
     "office":    None,
     "police":    "записка",
-    "warehouse": "перчатка",
+    "warehouse": "потерянные автомобильные права И.*.*.",
 }
-# Варианты ответов подозреваемых (кортежи строк)
+# Варианты ответов подозреваемых
 REPLIES = {
     "petrov":     ("У вас нет доказательств того, что это был я.", "Я был дома, спите спокойно."),
     "ivanov":     ("Я ничего не знаю. У вас нет ничего против меня.", "Вы тратите мое время."),
     "kuznetsova": ("Это была не я. Меня подставили.", "Я вообще не знаю этого человека."),
     "chernov":    ("Вы вышли не на того человека. Я не виновен.", "Мне нечего вам сказать."),
 }
-# Множества для проверки на уникальность 
+# Состояние игры
 visited = set()
 taken = set()
-# Текущее состояние игры 
+interviewed = set()
 place = ""
 clues = []
 # Добавляет улику в список и возвращает обновленный список.
@@ -58,13 +56,16 @@ def is_valid_room(name):
 # Возвращает название улики в локации или None, если улик нет.
 def clue_in_room(place):
     return CLUE_ITEMS.get(place)
+# Добавляет подозреваемого в список опрошенных
+def talk_to_suspect(name):
+    return REPLIES.get(name)
 # Проверяет, хватает ли собранных улик для победы.
 def has_enough_clues(clues, need=MIN_CLUES_TO_WIN):
     return len(clues) >= need
-# ГЕНЕРАТОР СПИСКА (базовый): создает список подписей для каждого подозреваемого.
+# Генератор списка: создает список подписей для каждого подозреваемого.
 def suspect_labels(suspects):
     return [f"Подозреваемый: {s}" for s in suspects]
-# ГЕНЕРАТОР СПИСКА (с условием): оставляет только улики длиннее 6 символов.
+# Генератор списка: оставляет только улики длиннее 6 символов.
 def long_clues(clues):
     return [c for c in clues if len(c) > 6]
 # Генератор списка: возвращает локации, откуда еще не забрали улики.
@@ -79,6 +80,11 @@ def show_help(): # Функция для вызова сводки по кома
     print("take -          подобрать улику.")
     print("talk            <name> - поговорить с подозреваемым (например, talk ivanov).")
     print("accuse <name> - обвинить подозреваемого (например, accuse ivanov).")
+    print("save -          сохранить текущий прогресс расследования в файл.")
+    print("load -          загрузить сохраненный прогресс.")
+    print("clues -         показать список собранных улик.")
+    print("suspects -      показать статус всех подозреваемых.")
+    print("witnesses -     показать, с кем вы еще не говорили.")
     print("exit -          завершить игру.")
 
 def exit_game(): # Функция для выхода из игры
@@ -116,6 +122,7 @@ def look_around(place, visited, clues): # Функция для осмотра �
         print(f"Вы нашли {clue}.")
         if place == "street":
             clues.append(clue) # На улице улика берется сразу, в других местах — через take
+            taken.add(place)
             print(f"Вы забрали улику. Собрано улик {len(clues)}.")
         else:
             print("Используйте команду take, чтобы забрать.")
@@ -161,15 +168,21 @@ def talk_to(suspect_name, clues):
     if suspect_name not in SUSPECTS:
         print("Нет такого подозреваемого.")
         return
-    # Особая логика для Иванова, если собраны все улики
     if suspect_name == "ivanov" and len(clues) == TOTAL_CLUES:
-        print("Иванов: Ладно, признаюсь, это был я.")
+        print("Иванов: Браво, детектив, ты был прав. Это сделал я.")
         print(">>> Теперь у вас есть все, чтобы обвинить Иванова. Используйте 'accuse ivanov' <<<")
-        return
-    # Получаем кортеж с репликами из словаря (или пустой кортеж, если вдруг имени нет)
-    replies = REPLIES.get(suspect_name, ("...",))
+        return True 
+    if suspect_name in interviewed:
+        print("Вы уже опросили этого подозреваемого.")
+        return 
+    conversation = talk_to_suspect(suspect_name)
+    if conversation is not None:
+        replies = REPLIES.get(suspect_name, ("...",))
     # random.choice выбирает случайную фразу из кортежа
-    print(f"{suspect_name.capitalize()}: {random.choice(replies)}")
+        print(f"{suspect_name.capitalize()}: {random.choice(replies)}")
+        interviewed.add(suspect_name)
+    # Особая логика для Иванова, если собраны все улики
+    # Получаем кортеж с репликами из словаря (или пустой кортеж, если вдруг имени нет)
 
 def accuse(accused_name, criminal_name, clues, total_clues=4): # Функция для обвинения подозреваемого
     # Обвиняет подозреваемого. Возвращает True, если игра окончена, иначе False.
@@ -189,3 +202,13 @@ def accuse(accused_name, criminal_name, clues, total_clues=4): # Функция 
     else:
         print(f"Вы обвинили {accused_name}. Это был правильный выбор, но улик ({len(clues)}) было меньше, чем нужно ({needed_clues}). Судья отпустил преступника. Вы проиграли.")
         return True  # Игра окончена (победа или поражение из-за нехватки улик)
+# Фукция состояния игры
+def get_current_state():
+    state_dict = {
+        "place": place,
+        "clues": clues,
+        "visited": list(visited),
+        "taken": list(taken),
+        "interviewed": list(interviewed),
+    }
+    return state_dict

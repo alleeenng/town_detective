@@ -8,7 +8,7 @@ def test_is_valid_room():
     assert gd.is_valid_room("moon") is False
 
 def test_clue_in_room():
-    assert gd.clue_in_room("street") == "грязные следы"
+    assert gd.clue_in_room("street") == "грязные следы от чьей-то обуви"
     assert gd.clue_in_room("flat") is None
 
 def test_has_enough_clues():
@@ -16,9 +16,8 @@ def test_has_enough_clues():
     assert gd.has_enough_clues(["a", "b"]) is False
 
 def test_long_clues():
-    # Проверяем генератор с условием (длина > 6)
-    # "следы" (5 букв) не пройдет, "перчатка" (8 букв) пройдет
-    assert gd.long_clues(["следы", "перчатка"]) == ["перчатка"]
+    # Проверяем генератор с условием (длина > 6) 
+    assert gd.long_clues(["следы", "записка"]) == ["записка"]
 
 def test_suspect_labels():
     # Проверяем базовый генератор
